@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>To-Do List</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+    <style>
+        /* Define custom properties (variables) for a consistent color scheme */
+        :root {
+            --primary-color: #6a5acd; /* SlateBlue */
+            --background-color: #f0f2f5;
+            --container-bg: #ffffff;
+            --text-color: #333;
+            --completed-color: #999;
+            --danger-color: #e74c3c;
+            --success-color: #2ecc71;
+            --border-color: #eaeaea;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #71b7e6, #9b59b6);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 550px;
+            background: var(--container-bg);
+            padding: 30px;
+            border-radius: 15px;
+            /* Add a subtle shadow to lift the container off the page */
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            margin-bottom: 25px;
+        }
+
+        ul {
+            list-style-type: none;
+            padding: 0;
+        }
+
+        li {
+            padding: 15px 10px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            /* Add a smooth transition for hover effects */
+            transition: background-color 0.2s ease;
+            word-break: break-all;
+        }
+
+        li:hover {
+            background-color: #f9f9f9;
+        }
+
+        li.completed span.task-title {
+            text-decoration: line-through;
+            color: var(--completed-color);
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 15px; /* Space between checkbox and delete button */
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: var(--completed-color);
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .delete-btn:hover {
+            color: var(--danger-color);
+        }
+
+        #new-todo-form {
+            display: flex;
+            margin-bottom: 25px;
+        }
+
+        #new-todo-input {
+            flex-grow: 1;
+            padding: 12px 15px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px 0 0 8px;
+            font-size: 1rem;
+            transition: border-color 0.2s ease;
+        }
+
+        #new-todo-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+
+        #add-btn {
+            padding: 12px 20px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 0 8px 8px 0;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: background-color 0.2s ease;
+        }
+
+        #add-btn:hover {
+            background-color: #5849b3;
+        }
+
+        /* Custom Checkbox Styling */
+        input[type="checkbox"] {
+            cursor: pointer;
+            opacity: 0; /* Hide the default checkbox */
+            position: absolute;
+        }
+
+        label.checkbox-label {
+            position: relative;
+            padding-left: 30px; /* Make space for custom checkbox */
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+
+        .checkmark {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 20px;
+            width: 20px;
+            background-color: #eee;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            transition: background-color 0.2s ease;
+        }
+
+        li:hover .checkmark {
+            background-color: #ddd;
+        }
+
+        li input:checked ~ .checkmark {
+            background-color: var(--success-color);
+            border-color: var(--success-color);
+        }
+
+        /* Create the checkmark/indicator (hidden when not checked) */
+        .checkmark:after {
+            content: "";
+            position: absolute;
+            display: none;
+        }
+
+        /* Show the checkmark when checked */
+        li input:checked ~ .checkmark:after {
+            display: block;
+        }
+
+        /* Style the checkmark */
+        li .checkmark:after {
+            left: 7px;
+            top: 3px;
+            width: 5px;
+            height: 10px;
+            border: solid white;
+            border-width: 0 3px 3px 0;
+            transform: rotate(45deg);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>My To-Do List 📝</h1>
+    <form id="new-todo-form">
+        <input type="text" id="new-todo-input" placeholder="Add a new task..." required>
+        <button type="submit" id="add-btn">Add</button>
+    </form>
+    <ul id="todo-list">
+    </ul>
+</div>
+
+<script>
+    const apiUrl = '/api/todos';
+    const todoList = document.getElementById('todo-list');
+    const newTodoForm = document.getElementById('new-todo-form');
+    const newTodoInput = document.getElementById('new-todo-input');
+
+    const getTodos = async () => {
+        try {
+            const response = await fetch(apiUrl);
+            if (!response.ok) throw new Error('Network response was not ok');
+            const todos = await response.json();
+
+            todoList.innerHTML = '';
+            todos.forEach(todo => {
+                const li = document.createElement('li');
+                li.className = todo.completed ? 'completed' : '';
+
+                // Create a label that will contain the checkbox and the task title
+                const label = document.createElement('label');
+                label.className = 'checkbox-label';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = todo.completed;
+                checkbox.onchange = () => toggleTodoStatus(todo.id, !todo.completed, todo.title);
+
+                const checkmark = document.createElement('span');
+                checkmark.className = 'checkmark';
+
+                const taskTitle = document.createElement('span');
+                taskTitle.className = 'task-title';
+                taskTitle.textContent = todo.title;
+
+                label.appendChild(checkbox);
+                label.appendChild(checkmark);
+                label.appendChild(taskTitle);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.innerHTML = '&times;'; // A nice 'X' symbol for delete
+                deleteBtn.className = 'delete-btn';
+                deleteBtn.onclick = () => deleteTodo(todo.id);
+
+                const controls = document.createElement('div');
+                controls.className = 'controls';
+                controls.appendChild(label);
+
+                li.appendChild(label);
+                li.appendChild(deleteBtn);
+
+                todoList.appendChild(li);
+            });
+        } catch (error) {
+            console.error('Failed to fetch todos:', error);
+            todoList.innerHTML = '<li>Error loading tasks. Please try again.</li>';
+        }
+    };
+
+    const addTodo = async (e) => {
+        e.preventDefault();
+        const title = newTodoInput.value.trim();
+        if (!title) return;
+
+        try {
+            await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title, completed: false })
+            });
+            newTodoInput.value = '';
+            getTodos();
+        } catch (error) {
+            console.error('Failed to add todo:', error);
+            alert('Error adding task.');
+        }
+    };
+
+    const deleteTodo = async (id) => {
+        try {
+            await fetch(`${apiUrl}/${id}`, { method: 'DELETE' });
+            getTodos();
+        } catch (error) {
+            console.error('Failed to delete todo:', error);
+            alert('Error deleting task.');
+        }
+    };
+
+    const toggleTodoStatus = async (id, isCompleted, title) => {
+        try {
+            await fetch(`${apiUrl}/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ completed: isCompleted, title: title })
+            });
+            getTodos();
+        } catch (error) {
+            console.error('Failed to update todo:', error);
+            alert('Error updating task.');
+        }
+    };
+
+    newTodoForm.addEventListener('submit', addTodo);
+    getTodos(); // Initial load of todos
+</script>
+
+</body>
+</html>
